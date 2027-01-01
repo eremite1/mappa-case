@@ -54,11 +54,25 @@ h1{font-size:17px;margin:0;font-weight:700}
 .badge.ko{background:rgba(214,69,69,.15);color:var(--old)}
 .x{position:absolute;right:12px;top:8px;border:none;background:var(--bg);color:var(--fg);border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer}
 #msg{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:12px;max-width:90%;text-align:center}
+.hmw{position:relative;width:40px;height:46px}
+.hmw svg{position:absolute;left:4px;top:4px}
+.bdg{position:absolute;font:800 9px/1 var(--font);color:#fff;border-radius:9px;padding:2px 4px;box-shadow:0 0 0 1.5px #fff;white-space:nowrap}
+.bdg.rb{right:0;top:0;background:#1f5fd6;font-size:10px}
+.bdg.as{left:50%;bottom:0;transform:translateX(-50%);background:#111;letter-spacing:.04em}
+#leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:11px;color:var(--muted)}
+#leg i{font-style:normal}
+#leg .grad{display:inline-block;width:70px;height:8px;border-radius:4px;vertical-align:middle}
+#leg .sw{display:inline-block;width:11px;height:11px;border-radius:3px;border:3px solid;background:#c9a227;vertical-align:-3px;margin-right:3px}
+#leg .lg{font-weight:800;font-size:9px;color:#fff;border-radius:8px;padding:1px 4px}
+#leg .lg.rb{background:#1f5fd6}
+#leg .lg.as{background:#111}
 </style></head><body>
 <div class="app">
 <header>
   <div class="top"><h1>Mappa case Sabina</h1><span class="sub" id="stat">Carico…</span></div>
+  <div class="sub" id="upd">Aggiornamento in corso…</div>
   <div class="chips" id="chips"></div>
+  <div id="leg"><span>Punteggio <i class="grad" id="gradbar"></i> basso → alto</span><span><i class="sw" style="border-color:#cfd4d8"></i>nuovo (≤7 gg)</span><span><i class="sw" style="border-color:#000"></i>più vecchio</span><span><i class="lg rb">▼</i> ribasso</span><span><i class="lg as">ASTA</i> asta</span></div>
   <div class="row"><label for="minsc">Punteggio minimo</label><input id="minsc" type="range" min="0" max="90" step="5" value="0"><b id="minv" style="color:var(--fg)">0</b></div>
 </header>
 <div id="mapwrap"><div id="map"></div><div id="msg" hidden></div><div id="card" hidden></div></div>
@@ -68,12 +82,19 @@ h1{font-size:17px;margin:0;font-weight:700}
 (function(){
 var SHEET_ID="1oLYBfn9JKLto0wD4YM1pstg5eFAm4noEgiFsOTKtpo0";
 var STATI={
- nuovo:{n:"Nuovi",c:"var(--new)",h:"#1f9d55"},
- vecchio:{n:"Vecchi",c:"var(--old)",h:"#d64545"},
- ribasso:{n:"Ribassi",c:"var(--drop)",h:"#2b6fd6"},
- astanew:{n:"Aste nuove",c:"var(--astanew)",h:"#8a8f94"},
- astaold:{n:"Aste vecchie",c:"var(--astaold)",h:"#1a1a1a"}
+ nuovo:{n:"Nuovi",c:"#cfd4d8",h:"#cfd4d8"},
+ vecchio:{n:"Vecchi",c:"#000",h:"#000"},
+ ribasso:{n:"Ribassi ▼",c:"#1f5fd6",h:"#1f5fd6"},
+ asta:{n:"Aste",c:"#111",h:"#111"}
 };
+// Scala colori del punteggio: rosso scuro (basso) -> giallo (medio) -> verde sempre più intenso (alto)
+var STOPS=[[0,[92,10,10]],[20,[92,10,10]],[35,[211,47,47]],[50,[245,217,10]],[65,[166,214,8]],[80,[52,179,74]],[95,[0,128,43]],[100,[0,128,43]]];
+function hcol(s){s=Math.max(0,Math.min(100,s));for(var i=1;i<STOPS.length;i++){if(s<=STOPS[i][0]){var a=STOPS[i-1],b=STOPS[i],t=b[0]===a[0]?0:(s-a[0])/(b[0]-a[0]);var c=[0,1,2].map(function(k){return Math.round(a[1][k]+(b[1][k]-a[1][k])*t)});return ["rgb("+c.join(",")+")",(0.299*c[0]+0.587*c[1]+0.114*c[2])>150?"#1a1a1a":"#fff"]}}return ["rgb(0,128,43)","#fff"]}
+function p2(n){return (n<10?"0":"")+n}
+function fmtNow(){var d=new Date();return p2(d.getDate())+"/"+p2(d.getMonth()+1)+"/"+d.getFullYear()+" "+p2(d.getHours())+":"+p2(d.getMinutes())}
+function setUpd(t){var m=null;ALL.forEach(function(o){var d=parseDate(o.data);if(d&&(!m||d>m))m=d});document.getElementById("upd").textContent=t+(m?" · ultimo annuncio trovato il "+p2(m.getDate())+"/"+p2(m.getMonth()+1):"")}
+function tagsTxt(o){var t=[o.nuovo?"Nuovo":"Più vecchio"];if(o.ribasso)t.push("▼ Ribasso");if(o.asta)t.push("ASTA");return esc(t.join(" · "))}
+(function(){var g=[];for(var i=0;i<=10;i++)g.push(hcol(i*10)[0]);var e=document.getElementById("gradbar");if(e)e.style.background="linear-gradient(90deg,"+g.join(",")+")"})();
 var Z={
 "monterotondo scalo":[42.0600,12.5980,.9],"monterotondo":[42.0522,12.6178,.9],"mentana":[42.0333,12.6417,.9],
 "fiano romano":[42.1667,12.5939,.9],"capena":[42.1747,12.5339,.9],"riano":[42.0890,12.5090,1],
@@ -95,7 +116,7 @@ function hash(i){var x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)
 function parseDate(s){var m=String(s||"").match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=String(s||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?new Date(+m[3],m[2]-1,+m[1]):null}
 function score(r){
   var p=r.prezzo,pp,parts={};
-  if(p==null)pp=12;else if(p<=88000)pp=30;else pp=Math.max(0,30*(1-(p-88000)/52000));
+  if(p==null)pp=12;else if(p<=40000)pp=30;else if(p<=80000)pp=24+6*(80000-p)/40000;else pp=Math.max(0,24*(1-(p-80000)/60000));
   parts["Prezzo"]=[pp,30];
   var g=String(r.giardino||"").toLowerCase(),gp;
   if(/^s[iì]/.test(g))gp=/privat/.test(g)?20:17;else if(/^terren/.test(g))gp=12;else if(/^no/.test(g))gp=0;else gp=6;
@@ -113,7 +134,7 @@ function linkInfo(u,flag){
   if(/^KO/i.test(flag||""))return {t:"Link non funzionante",k:"ko",u:u};
   var d=/wikicasa\.it\/annuncio\//.test(u)||/tecnocasa\.it\/.*(schedaimmobile|\/\d+\.html)/.test(u)||/tecnorete\.it\/schedaimmobile/.test(u)||/casa\.it\/immobili\/\d/.test(u)||/immobiliare\.it\/annunci\/\d/.test(u)||/idealista\.it\/immobile\/\d/.test(u)||/facebook\.com\/marketplace\/item/.test(u);
   if(/^OK/i.test(flag||""))return {t:"Link verificato",k:"ok",u:u};
-  return d?{t:"Link diretto all'annuncio",k:"ok",u:u}:{t:"Apre un elenco di ricerca, non l'annuncio",k:"warn",u:u};
+  return d?{t:"Link diretto all'annuncio",k:"ok",u:u}:{t:"Il link porta all'elenco del portale, non all'annuncio: potrebbe non esserci più",k:"warn",u:u};
 }
 function build(rows,today){
   var out=[];
@@ -124,9 +145,9 @@ function build(rows,today){
     var o={i:i,data:r[0],zonaTxt:String(r[1]),zona:z,prezzo:/^\s*\d/.test(prz)?num(prz):null,przTxt:prz,mq:num(r[3]),mqTxt:String(r[3]||""),bagni:bagni(r[4]),bagniTxt:String(r[4]||""),giardino:String(r[5]||""),note:note,link:r[7],fonte:r[8],voto:r[9],flag:r[10]};
     if(/non pi[uù] disponibile|sparit/i.test(note))o.gone=true;
     var d=parseDate(r[0]);o.nuovo=d&&(today-d)/864e5<=7;
-    o.asta=/asta/i.test(prz+" "+note);
+    o.asta=/\basta\b/i.test(prz+" "+note);
     o.ribasso=/ribasso/i.test(note);
-    o.stato=o.asta?(o.nuovo?"astanew":"astaold"):(o.ribasso?"ribasso":(o.nuovo?"nuovo":"vecchio"));
+    o.stato=o.nuovo?"nuovo":"vecchio";
     var s=score(o);o.sc=s.tot;o.parts=s.parts;
     if(z){var j=hash(i),k=hash(i+999);var a=j*6.283,rad=.006+k*.02;o.lat=Z[z][0]+Math.sin(a)*rad;o.lng=Z[z][1]+Math.cos(a)*rad*1.3}
     out.push(o);
@@ -142,19 +163,20 @@ osm.addTo(map);L.control.layers({"Mappa":osm,"Terreno":topo,"Satellite":sat},nul
 function txt(lat,lng,t){L.marker([lat,lng],{icon:L.divIcon({className:"lbl",html:t,iconSize:null}),interactive:false,keyboard:false}).addTo(map)}
 var seen={};ZK.forEach(function(k){var v=Z[k],key=v[0].toFixed(2)+v[1].toFixed(2);if(seen[key])return;seen[key]=1;txt(v[0]-.012,v[1],k.replace(/\b\w/g,function(c){return c.toUpperCase()}))});
 map.on("zoomend",function(){document.getElementById("map").classList.toggle("far",map.getZoom()<11)});
-var layer=L.layerGroup().addTo(map),ALL=[],on={nuovo:1,vecchio:1,ribasso:1,astanew:1,astaold:1},minsc=0;
+var layer=L.layerGroup().addTo(map),ALL=[],on={nuovo:1,vecchio:1,ribasso:1,asta:1},minsc=0;
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function icon(o){
-  var c=STATI[o.stato].h,t=o.sc;
-  var svg='<svg width="32" height="34" viewBox="0 0 38 40" xmlns="http://www.w3.org/2000/svg"><path d="M19 2 L36 17 H31 V36 H7 V17 H2 Z" fill="'+c+'" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><text x="19" y="30" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">'+t+'</text></svg>';
-  return L.divIcon({className:"hm",html:svg,iconSize:[32,34],iconAnchor:[16,32]});
+  var hc=hcol(o.sc),c=hc[0],t=o.sc,bd=o.nuovo?"#cfd4d8":"#000";
+  var svg='<svg width="32" height="34" viewBox="0 0 38 40" xmlns="http://www.w3.org/2000/svg"><path d="M19 2 L36 17 H31 V36 H7 V17 H2 Z" fill="'+c+'" stroke="'+bd+'" stroke-width="3" stroke-linejoin="round"/><text x="19" y="30" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="800" fill="'+hc[1]+'">'+t+'</text></svg>';
+  var bg="";if(o.ribasso)bg+='<span class="bdg rb">▼</span>';if(o.asta)bg+='<span class="bdg as">ASTA</span>';
+  return L.divIcon({className:"hm",html:'<div class="hmw">'+svg+bg+'</div>',iconSize:[40,46],iconAnchor:[20,34]});
 }
 function draw(){
   layer.clearLayers();var n=0,cnt={};
   ALL.forEach(function(o){
     if(o.lat==null||o.gone)return;
-    cnt[o.stato]=(cnt[o.stato]||0)+1;
-    if(!on[o.stato]||o.sc<minsc)return;
+    cnt[o.stato]=(cnt[o.stato]||0)+1;if(o.ribasso)cnt.ribasso=(cnt.ribasso||0)+1;if(o.asta)cnt.asta=(cnt.asta||0)+1;
+    if(!on[o.stato]||(o.ribasso&&!on.ribasso)||(o.asta&&!on.asta)||o.sc<minsc)return;
     n++;L.marker([o.lat,o.lng],{icon:icon(o),zIndexOffset:o.sc*10,title:o.zonaTxt+" · punteggio "+o.sc}).on("click",function(){show(o)}).addTo(layer);
   });
   document.getElementById("stat").textContent=n+" in mappa · "+ALL.filter(function(o){return !o.gone}).length+" annunci";
@@ -170,22 +192,22 @@ Object.keys(STATI).forEach(function(k){
 });
 var rg=document.getElementById("minsc");rg.oninput=function(){minsc=+rg.value;document.getElementById("minv").textContent=minsc;draw()};
 var card=document.getElementById("card");
-function scol(s){return s>=75?"#1f9d55":s>=55?"#c98a10":"#c0562b"}
+function scol(s){return hcol(s)[0]}
 function show(o){
   var li=linkInfo(o.link,o.flag);
   var bars="";for(var k in o.parts){var p=o.parts[k];bars+='<span>'+esc(k)+'</span><div class="bar"><u style="width:'+Math.round(p[0]/p[1]*100)+'%"></u></div><span>'+Math.round(p[0])+'/'+p[1]+'</span>'}
   var gm="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(o.zonaTxt.replace(/\(.*$/,"")+", Italia");
-  card.innerHTML='<button class="x" aria-label="Chiudi" id="cx">×</button><div class="h"><h2>'+esc(o.zonaTxt)+'</h2><div class="score" style="background:'+scol(o.sc)+'">'+o.sc+'</div></div>'+
+  card.innerHTML='<button class="x" aria-label="Chiudi" id="cx">×</button><div class="h"><h2>'+esc(o.zonaTxt)+'</h2><div class="score" style="background:'+scol(o.sc)+';color:'+hcol(o.sc)[1]+'">'+o.sc+'</div></div>'+
    '<div class="facts"><div><span>Prezzo</span><b>'+(o.prezzo?o.prezzo.toLocaleString("it-IT")+" €":esc(o.przTxt||"n.d."))+'</b></div><div><span>Mq</span><b>'+esc(o.mqTxt||"n.d.")+'</b></div><div><span>Bagni</span><b>'+esc(o.bagniTxt||"n.d.")+'</b></div><div><span>Giardino</span><b>'+esc((o.giardino||"n.d.").replace(/\s*\(.*$/,""))+'</b></div></div>'+
-   '<div class="bars">'+bars+'</div><div class="note">Trovato '+esc(o.data)+' · '+esc(o.fonte||"")+'</div><div class="note">'+esc(o.note)+'</div>'+
-   '<span class="badge '+li.k+'">'+esc(li.t)+'</span><div class="btns">'+(li.u?'<a class="btn p" target="_blank" rel="noopener" href="'+esc(li.u)+'">Apri annuncio</a>':'')+'<a class="btn" target="_blank" rel="noopener" href="'+esc(gm)+'">Apri in Google Maps</a></div>';
+   '<div class="bars">'+bars+'</div><div class="note">'+tagsTxt(o)+' · trovato '+esc(o.data)+' · '+esc(o.fonte||"")+'</div><div class="note">'+esc(o.note)+'</div>'+
+   '<span class="badge '+li.k+'">'+esc(li.t)+'</span><div class="btns">'+(li.u?(li.k==="ok"?'<a class="btn p" target="_blank" rel="noopener" href="'+esc(li.u)+'">Apri annuncio</a>':'<a class="btn" target="_blank" rel="noopener" href="'+esc(li.u)+'">Cerca sul portale</a>'):'')+'<a class="btn" target="_blank" rel="noopener" href="'+esc(gm)+'">Apri in Google Maps</a></div>';
   card.hidden=false;document.getElementById("cx").onclick=function(){card.hidden=true};
 }
 map.on("click",function(){card.hidden=true});
 function msg(t){var m=document.getElementById("msg");if(!t){m.hidden=true;return}m.textContent=t;m.hidden=false}
 function csv(s){var rows=[],r=[],f="",q=false;for(var i=0;i<s.length;i++){var c=s[i];if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"){r.push(f);rows.push(r);r=[];f=""}else if(c!=="\r")f+=c}if(f!==""||r.length){r.push(f);rows.push(r)}return rows}
 msg("Carico gli annunci dal foglio…");
-fetch("https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&sheet=Untitled&_="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(s){var v=csv(s);if(v.length<5)throw 0;ALL=build(v,new Date());draw();msg("Aggiornato · "+new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}));setTimeout(function(){msg("")},3000)}).catch(function(){msg("Non riesco a leggere il foglio. Riprova tra poco.")});
+fetch("https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&sheet=Untitled&_="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(s){var v=csv(s);if(v.length<5)throw 0;ALL=build(v,new Date());draw();setUpd("Aggiornata il "+fmtNow());msg("Aggiornato");setTimeout(function(){msg("")},3000)}).catch(function(){document.getElementById("upd").textContent="Non aggiornata: foglio non raggiungibile";msg("Non riesco a leggere il foglio. Riprova tra poco.")});
 })();
 </script>
 </body></html>
